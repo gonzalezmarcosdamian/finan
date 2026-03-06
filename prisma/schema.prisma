@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Plan {
+  FREE
+  PREMIUM
+}
+
+enum HouseholdRole {
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  INVESTMENT
+  CRYPTO
+  CASH
+}
+
+enum Currency {
+  ARS
+  USD
+  BTC
+  ETH
+}
+
+enum AssetType {
+  PROPERTY
+  VEHICLE
+  OTHER
+}
+
+enum LiabilityType {
+  MORTGAGE
+  RENT
+  LOAN
+  OTHER
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum BudgetPeriod {
+  MONTHLY
+  YEARLY
+}
+
+enum InvestmentType {
+  STOCK
+  CEDEAR
+  MUTUAL_FUND
+  CRYPTO
+  OTHER
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  avatarUrl String?
+  plan      Plan     @default(FREE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Household {
+  id           String            @id @default(cuid())
+  name         String
+  createdAt    DateTime          @default(now())
+  members      HouseholdMember[]
+  transactions Transaction[]
+}
+
+model HouseholdMember {
+  userId      String
+  householdId String
+  role        HouseholdRole @default(MEMBER)
+  joinedAt    DateTime      @default(now())
+
+  @@id([userId, householdId])
+}
+
+model Account {
+  id           String        @id @default(cuid())
+  userId       String
+  name         String
+  type         AccountType
+  currency     Currency
+  balance      Decimal       @db.Decimal(18, 2)
+  isShared     Boolean       @default(false)
+  deletedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  transactions Transaction[]
+}
+
+model Asset {
+  id          String    @id @default(cuid())
+  userId      String
+  type        AssetType
+  name        String
+  value       Decimal   @db.Decimal(18, 2)
+  currency    Currency
+  description String?
+  createdAt   DateTime  @default(now())
+}
+
+model Liability {
+  id        String        @id @default(cuid())
+  userId    String
+  type      LiabilityType
+  name      String
+  amount    Decimal       @db.Decimal(18, 2)
+  currency  Currency
+  dueDate   DateTime?
+  createdAt DateTime      @default(now())
+}
+
+model Transaction {
+  id          String          @id @default(cuid())
+  accountId   String
+  userId      String
+  amount      Decimal         @db.Decimal(18, 2)
+  currency    Currency
+  category    String
+  description String?
+  date        DateTime
+  type        TransactionType
+  householdId String?
+  deletedAt   DateTime?
+  createdAt   DateTime        @default(now())
+  account     Account         @relation(fields: [accountId], references: [id])
+  household   Household?      @relation(fields: [householdId], references: [id])
+
+  @@index([userId])
+  @@index([householdId])
+  @@index([date])
+  @@index([category])
+}
+
+model Budget {
+  id        String       @id @default(cuid())
+  userId    String
+  category  String
+  limit     Decimal      @db.Decimal(18, 2)
+  currency  Currency
+  period    BudgetPeriod
+  createdAt DateTime     @default(now())
+}
+
+model Investment {
+  id            String         @id @default(cuid())
+  userId        String
+  type          InvestmentType
+  ticker        String?
+  name          String
+  quantity      Decimal        @db.Decimal(18, 8)
+  purchasePrice Decimal        @db.Decimal(18, 2)
+  currency      Currency
+  createdAt     DateTime       @default(now())
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  userId           String             @unique
+  stripeCustomerId String             @unique
+  stripePriceId    String
+  status           SubscriptionStatus
+  currentPeriodEnd DateTime
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+}
