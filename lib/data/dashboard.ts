@@ -108,6 +108,35 @@ export async function getTopCategories(userId: string) {
     .slice(0, 5);
 }
 
+export async function getMonthlyData(userId: string, from: Date, to: Date) {
+  const transactions = await prisma.transaction.findMany({
+    where: { userId, deletedAt: null, date: { gte: from, lte: to } },
+    select: { type: true, amount: true, date: true },
+    orderBy: { date: "asc" },
+  });
+
+  const byMonth: Record<string, { income: number; expense: number }> = {};
+  for (const tx of transactions) {
+    const key = tx.date.toISOString().slice(0, 7);
+    if (!byMonth[key]) byMonth[key] = { income: 0, expense: 0 };
+    if (tx.type === "INCOME") byMonth[key].income += Number(tx.amount);
+    else byMonth[key].expense += Number(tx.amount);
+  }
+
+  return Object.entries(byMonth)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, { income, expense }]) => ({
+      month,
+      label: new Date(month + "-02").toLocaleDateString("es-AR", {
+        month: "short",
+        year: "2-digit",
+      }),
+      income,
+      expense,
+      balance: income - expense,
+    }));
+}
+
 export async function getRecentTransactions(userId: string) {
   return prisma.transaction.findMany({
     where: { userId, deletedAt: null },
