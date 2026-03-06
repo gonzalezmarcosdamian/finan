@@ -6,13 +6,13 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "PatrimonioApp",
-  description: "Trackeá tu patrimonio personal: activos, pasivos, inversiones y gastos compartidos.",
+  title: "Finan",
+  description: "Trackeá tus finanzas personales: gastos, inversiones, tenencias y patrimonio.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "PatrimonioApp",
+    title: "Finan",
   },
 };
 

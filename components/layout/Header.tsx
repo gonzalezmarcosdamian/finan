@@ -19,7 +19,7 @@ export async function Header() {
   return (
     <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 md:px-6">
       <div className="flex items-center gap-2 md:hidden">
-        <span className="font-bold text-primary">PatrimonioApp</span>
+        <span className="font-bold text-primary">Finan</span>
       </div>
 
       <div className="hidden md:flex md:items-center md:gap-2">

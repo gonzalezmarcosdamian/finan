@@ -47,7 +47,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (isAuthPage && user) {
-    return NextResponse.redirect(new URL("/dashboard/overview", request.url));
+    return NextResponse.redirect(new URL("/overview", request.url));
   }
 
   return response;

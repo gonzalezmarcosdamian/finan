@@ -17,7 +17,7 @@ export async function login(formData: FormData) {
   }
 
   revalidatePath("/", "layout");
-  redirect("/dashboard/overview");
+  redirect("/overview");
 }
 
 export async function register(formData: FormData) {

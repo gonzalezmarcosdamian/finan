@@ -34,8 +34,8 @@ export default function RegisterPage() {
     <main className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-primary">PatrimonioApp</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Tu patrimonio, bajo control</p>
+          <h1 className="text-3xl font-bold text-primary">Finan</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Tus finanzas, bajo control</p>
         </div>
 
         <Card>

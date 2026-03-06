@@ -1,8 +1,8 @@
 {
-  "name": "PatrimonioApp",
-  "short_name": "PatrimonioApp",
-  "description": "Trackeá tu patrimonio personal: activos, pasivos, inversiones y gastos compartidos.",
-  "start_url": "/dashboard/overview",
+  "name": "Finan",
+  "short_name": "Finan",
+  "description": "Trackeá tus finanzas personales: gastos, inversiones, tenencias y patrimonio.",
+  "start_url": "/overview",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#3b82f6",

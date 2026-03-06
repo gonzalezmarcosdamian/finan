@@ -6,11 +6,11 @@ import { Home, CreditCard, BarChart2, Users, User } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 const navItems = [
-  { href: "/dashboard/overview", label: "Inicio", icon: Home },
-  { href: "/dashboard/transactions", label: "Gastos", icon: CreditCard },
-  { href: "/dashboard/patrimony", label: "Patrimonio", icon: BarChart2 },
-  { href: "/dashboard/groups", label: "Grupos", icon: Users },
-  { href: "/dashboard/profile", label: "Perfil", icon: User },
+  { href: "/overview", label: "Inicio", icon: Home },
+  { href: "/transactions", label: "Movimientos", icon: CreditCard },
+  { href: "/patrimony", label: "Tenencias", icon: BarChart2 },
+  { href: "/groups", label: "Grupos", icon: Users },
+  { href: "/profile", label: "Perfil", icon: User },
 ];
 
 export function Sidebar() {
@@ -19,7 +19,7 @@ export function Sidebar() {
   return (
     <aside className="fixed left-0 top-0 hidden h-full w-64 flex-col border-r bg-background md:flex">
       <div className="flex h-14 items-center border-b px-6">
-        <span className="text-lg font-bold text-primary">PatrimonioApp</span>
+        <span className="text-lg font-bold text-primary">Finan</span>
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 p-3">
