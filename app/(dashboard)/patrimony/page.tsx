@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getExchangeRates } from "@/lib/data/exchange-rates";
 import { getHoldings, getPortfolioChartData } from "@/lib/data/holdings";
 import { HoldingForm } from "@/components/holdings/HoldingForm";
-import { HoldingCard } from "@/components/holdings/HoldingCard";
+import { HoldingsList } from "@/components/holdings/HoldingsList";
 import { PortfolioChart } from "@/components/holdings/PortfolioChart";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangle } from "lucide-react";
@@ -31,8 +31,30 @@ export default async function PatrimonyPage() {
   }
   const totalUSDEquiv = totalUSD + totalARS / rates.ccl;
 
-  // Sort by USD equivalent value descending
+  // Latest global snapshot date (to detect stale holdings)
+  const latestDate = holdings.reduce((max, h) => {
+    const d = h.snapshots[0]?.date;
+    if (!d) return max;
+    const ds = new Date(d).toISOString().split("T")[0];
+    return ds > max ? ds : max;
+  }, "");
+
+  // Sort: stale holdings first (most outdated at top), then by USD value desc
   const sortedHoldings = [...holdings].sort((a, b) => {
+    const dateA = a.snapshots[0]
+      ? new Date(a.snapshots[0].date).toISOString().split("T")[0]
+      : "";
+    const dateB = b.snapshots[0]
+      ? new Date(b.snapshots[0].date).toISOString().split("T")[0]
+      : "";
+    const staleA = dateA < latestDate;
+    const staleB = dateB < latestDate;
+
+    if (staleA && !staleB) return -1;
+    if (!staleA && staleB) return 1;
+    if (staleA && staleB) return dateA < dateB ? -1 : dateA > dateB ? 1 : 0;
+
+    // Both current: sort by USD value desc
     const balA = a.snapshots[0] ? Number(a.snapshots[0].balance) : 0;
     const balB = b.snapshots[0] ? Number(b.snapshots[0].balance) : 0;
     const usdA = a.currency === "USD" ? balA : balA / rates.ccl;
@@ -159,11 +181,7 @@ export default async function PatrimonyPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {sortedHoldings.map((h) => (
-            <HoldingCard key={h.id} holding={h} rates={rates} />
-          ))}
-        </div>
+        <HoldingsList holdings={sortedHoldings} rates={rates} latestDate={latestDate} />
       )}
     </div>
   );

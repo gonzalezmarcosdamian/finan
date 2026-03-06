@@ -77,6 +77,22 @@ const SELECT_CLASS =
 interface Props {
   holding: HoldingWithLatest;
   rates: ExchangeRates;
+  latestDate: string;
+}
+
+function StaleBadge({ days }: { days: number }) {
+  const isAlert = days > 30;
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium ${
+        isAlert
+          ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+          : "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400"
+      }`}
+    >
+      {days}d sin act.
+    </span>
+  );
 }
 
 function DeltaBadge({ delta, pct }: { delta: number; pct: number }) {
@@ -154,7 +170,7 @@ function EditHoldingForm({
   );
 }
 
-export function HoldingCard({ holding, rates }: Props) {
+export function HoldingCard({ holding, rates, latestDate }: Props) {
   const [open, setOpen] = useState(false);
   const [openEdit, setOpenEdit] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -182,6 +198,15 @@ export function HoldingCard({ holding, rates }: Props) {
   const isARS = holding.currency === "ARS";
   const symbol = isARS ? "$" : "U$S";
   const typeConfig = TYPE_CONFIG[holding.type] ?? TYPE_CONFIG.OTRO;
+
+  // Stale detection
+  const lastDateStr = latest
+    ? new Date(latest.date).toISOString().split("T")[0]
+    : null;
+  const isStale = lastDateStr ? lastDateStr < latestDate : false;
+  const daysSince = latest
+    ? Math.floor((Date.now() - new Date(latest.date).getTime()) / 86400000)
+    : null;
 
   // Delta desde última actualización
   const recentDelta =
@@ -256,7 +281,7 @@ export function HoldingCard({ holding, rates }: Props) {
   });
 
   return (
-    <div className="group rounded-lg border bg-card shadow-sm">
+    <div className={`group rounded-lg border bg-card shadow-sm ${isStale ? "border-yellow-300 dark:border-yellow-800" : ""}`}>
       <div className="flex items-start gap-3 p-4">
       {/* Left: info */}
       <div className="flex-1 min-w-0 space-y-1.5">
@@ -265,6 +290,7 @@ export function HoldingCard({ holding, rates }: Props) {
             {typeConfig.label}
           </span>
           <span className="text-xs text-muted-foreground">{holding.platform}</span>
+          {isStale && daysSince != null && <StaleBadge days={daysSince} />}
         </div>
 
         <p className="text-sm font-semibold leading-tight">{holding.name}</p>
@@ -307,7 +333,12 @@ export function HoldingCard({ holding, rates }: Props) {
         )}
 
         {lastUpdated && (
-          <p className="text-xs text-muted-foreground">Actualizado: {lastUpdated}</p>
+          <p className={`text-xs ${isStale && daysSince != null && daysSince > 30 ? "text-red-500 dark:text-red-400 font-medium" : "text-muted-foreground"}`}>
+            Act.: {lastUpdated}
+            {daysSince != null && daysSince > 0 && (
+              <span className="ml-1 opacity-70">({daysSince}d)</span>
+            )}
+          </p>
         )}
       </div>
 
