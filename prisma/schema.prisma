@@ -71,6 +71,17 @@ enum SubscriptionStatus {
   PAST_DUE
 }
 
+enum HoldingType {
+  CUENTA_REMUNERADA
+  FCI_ARS
+  FCI_USD
+  USDT
+  USD_CASH
+  PLAZO_FIJO
+  ACCIONES_BONOS
+  OTRO
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -146,6 +157,7 @@ model Transaction {
   type        TransactionType
   householdId String?
   deletedAt   DateTime?
+  usdRate     Decimal?        @db.Decimal(10, 2)
   createdAt   DateTime        @default(now())
   account     Account         @relation(fields: [accountId], references: [id])
   household   Household?      @relation(fields: [householdId], references: [id])
@@ -176,6 +188,51 @@ model Investment {
   purchasePrice Decimal        @db.Decimal(18, 2)
   currency      Currency
   createdAt     DateTime       @default(now())
+}
+
+model Holding {
+  id           String          @id @default(cuid())
+  userId       String
+  platform     String
+  name         String
+  type         HoldingType
+  currency     Currency
+  tna          Decimal?        @db.Decimal(6, 4)
+  maturityDate DateTime?
+  isActive     Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  snapshots    HoldingSnapshot[]
+
+  @@index([userId])
+}
+
+model HoldingSnapshot {
+  id        String   @id @default(cuid())
+  holdingId String
+  userId    String
+  date      DateTime @db.Date
+  balance   Decimal  @db.Decimal(18, 2)
+  usdRate   Decimal? @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  holding   Holding  @relation(fields: [holdingId], references: [id], onDelete: Cascade)
+
+  @@unique([holdingId, date])
+  @@index([userId, date])
+}
+
+model RecurringTransaction {
+  id          String          @id @default(cuid())
+  userId      String
+  type        TransactionType
+  amount      Decimal         @db.Decimal(18, 2)
+  currency    Currency
+  category    String
+  description String?
+  dayRule     String
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+
+  @@index([userId])
 }
 
 model Subscription {
