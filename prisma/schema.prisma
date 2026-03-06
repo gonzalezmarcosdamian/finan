@@ -94,6 +94,7 @@ model HouseholdMember {
   householdId String
   role        HouseholdRole @default(MEMBER)
   joinedAt    DateTime      @default(now())
+  household   Household     @relation(fields: [householdId], references: [id])
 
   @@id([userId, householdId])
 }
