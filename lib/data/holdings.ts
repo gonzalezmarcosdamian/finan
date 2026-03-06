@@ -15,7 +15,7 @@ export async function getHoldings(userId: string) {
       },
     }),
     prisma.holdingSnapshot.findMany({
-      where: { userId },
+      where: { userId, holding: { isActive: true } },
       orderBy: { date: "asc" },
       distinct: ["holdingId"],
       select: { holdingId: true, balance: true, date: true },
@@ -41,7 +41,7 @@ export async function getPortfolioChartData(
   userId: string
 ): Promise<{ ars: ChartPoint[]; usd: ChartPoint[]; staleCount: number }> {
   const snapshots = await prisma.holdingSnapshot.findMany({
-    where: { userId },
+    where: { userId, holding: { isActive: true } },
     orderBy: { date: "asc" },
     include: { holding: { select: { id: true, currency: true } } },
   });
