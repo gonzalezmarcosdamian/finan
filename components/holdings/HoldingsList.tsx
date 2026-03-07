@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { LayoutGrid, List, RefreshCw, Trash2, Pencil } from "lucide-react";
+import { LayoutGrid, List, RefreshCw, Trash2, Pencil, Search, X, AlertTriangle } from "lucide-react";
 import { HoldingCard } from "./HoldingCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -327,14 +327,110 @@ function HoldingRow({
   );
 }
 
+const FILTER_SELECT =
+  "h-8 rounded-md border border-input bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring";
+
 export function HoldingsList({ holdings, rates, latestDate }: Props) {
   const [view, setView] = useState<"cards" | "list">("cards");
+  const [search, setSearch] = useState("");
+  const [currencyFilter, setCurrencyFilter] = useState<"" | "ARS" | "USD">("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [staleOnly, setStaleOnly] = useState(false);
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase();
+    return holdings.filter((h) => {
+      if (currencyFilter && h.currency !== currencyFilter) return false;
+      if (typeFilter && h.type !== typeFilter) return false;
+      if (staleOnly) {
+        const ds = h.snapshots[0]
+          ? new Date(h.snapshots[0].date).toISOString().split("T")[0]
+          : "";
+        if (ds >= latestDate) return false;
+      }
+      if (q) {
+        const platform = h.platform.toLowerCase();
+        const name = h.name.toLowerCase();
+        if (!platform.includes(q) && !name.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [holdings, search, currencyFilter, typeFilter, staleOnly, latestDate]);
+
+  const hasFilters = search || currencyFilter || typeFilter || staleOnly;
+
+  function clearFilters() {
+    setSearch("");
+    setCurrencyFilter("");
+    setTypeFilter("");
+    setStaleOnly(false);
+  }
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">{holdings.length} tenencias</p>
-        <div className="flex items-center gap-0.5 rounded-md border p-0.5">
+      {/* Filter bar */}
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Search */}
+        <div className="relative flex-1 min-w-[130px]">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Plataforma o nombre..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-8 w-full rounded-md border border-input bg-background pl-7 pr-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+        </div>
+
+        {/* Currency */}
+        <select
+          value={currencyFilter}
+          onChange={(e) => setCurrencyFilter(e.target.value as "" | "ARS" | "USD")}
+          className={FILTER_SELECT}
+        >
+          <option value="">Moneda</option>
+          <option value="ARS">ARS</option>
+          <option value="USD">USD</option>
+        </select>
+
+        {/* Type */}
+        <select
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value)}
+          className={FILTER_SELECT}
+        >
+          <option value="">Producto</option>
+          {HOLDING_TYPES.map((t) => (
+            <option key={t.value} value={t.value}>{t.label}</option>
+          ))}
+        </select>
+
+        {/* Stale toggle */}
+        <button
+          onClick={() => setStaleOnly((v) => !v)}
+          className={cn(
+            "flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors",
+            staleOnly
+              ? "border-yellow-400 bg-yellow-50 text-yellow-700 dark:border-yellow-700 dark:bg-yellow-950/30 dark:text-yellow-400"
+              : "border-input text-muted-foreground hover:text-foreground hover:bg-muted"
+          )}
+        >
+          <AlertTriangle className="h-3 w-3" />
+          Sin actualizar
+        </button>
+
+        {hasFilters && (
+          <button
+            onClick={clearFilters}
+            className="flex items-center gap-1 rounded-md border border-input px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <X className="h-3 w-3" />
+            Limpiar
+          </button>
+        )}
+
+        {/* View toggle */}
+        <div className="ml-auto flex items-center gap-0.5 rounded-md border p-0.5">
           <button
             onClick={() => setView("cards")}
             title="Tarjetas"
@@ -362,15 +458,23 @@ export function HoldingsList({ holdings, rates, latestDate }: Props) {
         </div>
       </div>
 
-      {view === "cards" ? (
+      <p className="text-xs text-muted-foreground">
+        {filtered.length} de {holdings.length} tenencias
+      </p>
+
+      {filtered.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          Sin resultados para los filtros aplicados.
+        </p>
+      ) : view === "cards" ? (
         <div className="space-y-2">
-          {holdings.map((h) => (
+          {filtered.map((h) => (
             <HoldingCard key={h.id} holding={h} rates={rates} latestDate={latestDate} />
           ))}
         </div>
       ) : (
         <div className="rounded-lg border overflow-hidden divide-y">
-          {holdings.map((h) => (
+          {filtered.map((h) => (
             <HoldingRow key={h.id} holding={h} rates={rates} latestDate={latestDate} />
           ))}
         </div>
