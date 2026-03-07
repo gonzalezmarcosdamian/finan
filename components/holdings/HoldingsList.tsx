@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { LayoutGrid, List, RefreshCw, Trash2 } from "lucide-react";
+import { LayoutGrid, List, RefreshCw, Trash2, Pencil } from "lucide-react";
 import { HoldingCard } from "./HoldingCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { addSnapshot, deleteHolding } from "@/app/actions/holdings";
+import { addSnapshot, deleteHolding, updateHolding } from "@/app/actions/holdings";
 import type { HoldingWithLatest } from "@/lib/data/holdings";
 import type { ExchangeRates } from "@/lib/data/exchange-rates";
 import { cn } from "@/lib/utils/cn";
@@ -48,6 +48,20 @@ const snapshotSchema = z.object({
   balance: z.number().positive(),
 });
 type SnapshotForm = z.infer<typeof snapshotSchema>;
+
+const HOLDING_TYPES = [
+  { value: "CUENTA_REMUNERADA", label: "Cuenta Remunerada" },
+  { value: "FCI_ARS", label: "FCI ARS" },
+  { value: "FCI_USD", label: "FCI USD" },
+  { value: "USDT", label: "USDT / Stablecoin" },
+  { value: "USD_CASH", label: "USD" },
+  { value: "PLAZO_FIJO", label: "Plazo Fijo" },
+  { value: "ACCIONES_BONOS", label: "Acciones / Bonos / CEDEARs" },
+  { value: "OTRO", label: "Otro" },
+];
+
+const SELECT_CLASS =
+  "h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 interface Props {
   holdings: HoldingWithLatest[];
@@ -81,6 +95,12 @@ function HoldingRow({
   latestDate: string;
 }) {
   const [openUpdate, setOpenUpdate] = useState(false);
+  const [openEdit, setOpenEdit] = useState(false);
+  const [editPlatform, setEditPlatform] = useState(holding.platform);
+  const [editName, setEditName] = useState(holding.name);
+  const [editType, setEditType] = useState(holding.type);
+  const [editCurrency, setEditCurrency] = useState(holding.currency);
+  const [editPending, startEditTransition] = useTransition();
   const [deletePending, startDelete] = useTransition();
 
   const {
@@ -108,6 +128,22 @@ function HoldingRow({
 
   const usdValue =
     balance != null ? (isARS ? balance / rates.ccl : balance) : 0;
+
+  const lastUpdatedShort = latest
+    ? new Date(latest.date).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })
+    : null;
+
+  function handleSaveEdit() {
+    startEditTransition(async () => {
+      await updateHolding(holding.id, {
+        platform: editPlatform,
+        name: editName,
+        type: editType,
+        currency: editCurrency,
+      });
+      setOpenEdit(false);
+    });
+  }
 
   async function onSnapshotSubmit(data: SnapshotForm) {
     const result = await addSnapshot({ holdingId: holding.id, ...data });
@@ -171,6 +207,18 @@ function HoldingRow({
         )}
       </div>
 
+      {/* Last updated date */}
+      {lastUpdatedShort && (
+        <span className={cn(
+          "hidden sm:inline shrink-0 text-xs tabular-nums",
+          isStale && daysSince != null && daysSince > 30
+            ? "text-red-500 dark:text-red-400 font-medium"
+            : "text-muted-foreground"
+        )}>
+          {lastUpdatedShort}
+        </span>
+      )}
+
       {/* Days badge */}
       {daysSince != null && <DaysBadge days={daysSince} isStale={isStale} />}
 
@@ -210,6 +258,59 @@ function HoldingRow({
                 {isSubmitting ? "Guardando..." : "Guardar saldo"}
               </Button>
             </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit dialog */}
+        <Dialog open={openEdit} onOpenChange={setOpenEdit}>
+          <DialogTrigger asChild>
+            <button
+              className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+              title="Editar"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          </DialogTrigger>
+          <DialogContent className="max-w-xs">
+            <DialogHeader>
+              <DialogTitle>Editar tenencia</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label>Plataforma</Label>
+                <Input value={editPlatform} onChange={(e) => setEditPlatform(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Nombre</Label>
+                <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Producto</Label>
+                <select
+                  value={editType}
+                  onChange={(e) => setEditType(e.target.value as typeof editType)}
+                  className={SELECT_CLASS}
+                >
+                  {HOLDING_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>{t.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Moneda</Label>
+                <select
+                  value={editCurrency}
+                  onChange={(e) => setEditCurrency(e.target.value as "ARS" | "USD")}
+                  className={SELECT_CLASS}
+                >
+                  <option value="ARS">$ ARS</option>
+                  <option value="USD">U$S USD</option>
+                </select>
+              </div>
+              <Button className="w-full" onClick={handleSaveEdit} disabled={editPending}>
+                {editPending ? "Guardando..." : "Guardar cambios"}
+              </Button>
+            </div>
           </DialogContent>
         </Dialog>
 
