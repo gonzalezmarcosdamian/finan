@@ -52,6 +52,11 @@ enum TransactionType {
   EXPENSE
 }
 
+enum TransactionStatus {
+  PENDING
+  CONFIRMED
+}
+
 enum BudgetPeriod {
   MONTHLY
   YEARLY
@@ -146,21 +151,22 @@ model Liability {
 }
 
 model Transaction {
-  id          String          @id @default(cuid())
+  id          String              @id @default(cuid())
   accountId   String
   userId      String
-  amount      Decimal         @db.Decimal(18, 2)
+  amount      Decimal             @db.Decimal(18, 2)
   currency    Currency
   category    String
   description String?
   date        DateTime
   type        TransactionType
+  status      TransactionStatus   @default(CONFIRMED)
   householdId String?
   deletedAt   DateTime?
-  usdRate     Decimal?        @db.Decimal(10, 2)
-  createdAt   DateTime        @default(now())
-  account     Account         @relation(fields: [accountId], references: [id])
-  household   Household?      @relation(fields: [householdId], references: [id])
+  usdRate     Decimal?            @db.Decimal(10, 2)
+  createdAt   DateTime            @default(now())
+  account     Account             @relation(fields: [accountId], references: [id])
+  household   Household?          @relation(fields: [householdId], references: [id])
 
   @@index([userId])
   @@index([householdId])
@@ -244,4 +250,45 @@ model Subscription {
   currentPeriodEnd DateTime
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
+}
+
+model Category {
+  id        String          @id @default(cuid())
+  userId    String
+  type      TransactionType
+  group     String
+  name      String
+  isActive  Boolean         @default(true)
+  order     Int             @default(0)
+  createdAt DateTime        @default(now())
+
+  @@unique([userId, type, name])
+  @@index([userId])
+}
+
+model HoldingBroker {
+  id        String           @id @default(cuid())
+  userId    String
+  name      String
+  isActive  Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  products  HoldingProduct[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model HoldingProduct {
+  id        String        @id @default(cuid())
+  brokerId  String
+  userId    String
+  name      String
+  type      HoldingType
+  currency  Currency
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  broker    HoldingBroker @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+
+  @@unique([brokerId, name])
+  @@index([userId])
 }

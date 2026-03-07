@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { updateTransaction } from "@/app/actions/transactions";
 import { createRecurring } from "@/app/actions/recurring";
-import { EXPENSE_CATEGORIES_GROUPED, INCOME_CATEGORIES } from "@/lib/constants/categories";
+import type { FormCategories } from "@/lib/data/categories";
 
 const DAY_RULES = [
   { value: "1", label: "Día 1" },
@@ -48,9 +48,10 @@ const SELECT_CLASS =
 interface Props {
   id: string;
   defaultValues: FormValues;
+  categories?: FormCategories;
 }
 
-export function EditTransactionButton({ id, defaultValues }: Props) {
+export function EditTransactionButton({ id, defaultValues, categories }: Props) {
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState("");
   const [isRecurring, setIsRecurring] = useState(false);
@@ -158,14 +159,14 @@ export function EditTransactionButton({ id, defaultValues }: Props) {
             <select {...register("category")} className={SELECT_CLASS}>
               <option value="">Seleccioná...</option>
               {isExpense
-                ? EXPENSE_CATEGORIES_GROUPED.map((group) => (
+                ? (categories?.expense ?? []).map((group) => (
                     <optgroup key={group.group} label={group.group}>
                       {group.items.map((c) => (
                         <option key={c.value} value={c.value}>{c.label}</option>
                       ))}
                     </optgroup>
                   ))
-                : INCOME_CATEGORIES.map((c) => (
+                : (categories?.income ?? []).flatMap((g) => g.items).map((c) => (
                     <option key={c.value} value={c.value}>{c.label}</option>
                   ))
               }

@@ -1,25 +1,34 @@
 import { createClient } from "@/lib/supabase/server";
 import { getExchangeRates } from "@/lib/data/exchange-rates";
-import { getTransactions } from "@/lib/data/transactions";
+import { getTransactions, getPendingTransactions } from "@/lib/data/transactions";
 import { getRecurringTransactions } from "@/lib/data/recurring";
+import { getCategories, buildFormCategories } from "@/lib/data/categories";
+import { applyRecurringForMonth } from "@/app/actions/recurring";
 import { TransactionForm } from "@/components/transactions/TransactionForm";
 import { TransactionList } from "@/components/transactions/TransactionList";
+import { PendingTransactions } from "@/components/transactions/PendingTransactions";
 import { RecurringForm } from "@/components/transactions/RecurringForm";
 import { RecurringList } from "@/components/transactions/RecurringList";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default async function TransactionsPage() {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [rates, transactions, recurrings] = await Promise.all([
+  // Auto-apply recurring for current month (idempotent, creates PENDING if due date arrived)
+  const now = new Date();
+  await applyRecurringForMonth(now.getFullYear(), now.getMonth());
+
+  const [rates, transactions, pending, recurrings, categoryRows] = await Promise.all([
     getExchangeRates(),
     getTransactions(user.id),
+    getPendingTransactions(user.id),
     getRecurringTransactions(user.id),
+    getCategories(user.id),
   ]);
+
+  const formCategories = buildFormCategories(categoryRows);
 
   return (
     <div className="space-y-4">
@@ -27,7 +36,7 @@ export default async function TransactionsPage() {
         <h1 className="text-2xl font-bold">Movimientos</h1>
         <div className="flex gap-2">
           <RecurringForm />
-          <TransactionForm rates={rates} />
+          <TransactionForm rates={rates} categories={formCategories} />
         </div>
       </div>
 
@@ -48,7 +57,10 @@ export default async function TransactionsPage() {
         </span>
       </div>
 
-      {/* Recurring transactions */}
+      {/* Pending (recurring awaiting confirmation) */}
+      <PendingTransactions transactions={pending} />
+
+      {/* Recurring config */}
       <Card>
         <CardHeader className="pb-2 pt-4 px-4">
           <CardTitle className="text-base">Recurrentes</CardTitle>
@@ -61,7 +73,7 @@ export default async function TransactionsPage() {
       {/* Transaction list with filters */}
       <Card>
         <CardContent className="pt-4">
-          <TransactionList transactions={transactions} rates={rates} />
+          <TransactionList transactions={transactions} rates={rates} categories={formCategories} />
         </CardContent>
       </Card>
     </div>

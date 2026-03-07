@@ -18,8 +18,8 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { createTransaction } from "@/app/actions/transactions";
 import { createRecurring } from "@/app/actions/recurring";
-import { EXPENSE_CATEGORIES_GROUPED, INCOME_CATEGORIES } from "@/lib/constants/categories";
 import type { ExchangeRates } from "@/lib/data/exchange-rates";
+import type { FormCategories } from "@/lib/data/categories";
 
 const DAY_RULE_OPTIONS = [
   ...Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: `Día ${i + 1}` })),
@@ -41,7 +41,7 @@ type FormValues = z.infer<typeof schema>;
 const SELECT_CLASS =
   "h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
-export function TransactionForm({ rates }: { rates: ExchangeRates }) {
+export function TransactionForm({ rates, categories }: { rates: ExchangeRates; categories?: FormCategories }) {
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState("");
   const [isRecurring, setIsRecurring] = useState(false);
@@ -187,14 +187,14 @@ export function TransactionForm({ rates }: { rates: ExchangeRates }) {
             <select {...register("category")} className={SELECT_CLASS}>
               <option value="">Seleccioná...</option>
               {isExpense
-                ? EXPENSE_CATEGORIES_GROUPED.map((group) => (
+                ? (categories?.expense ?? []).map((group) => (
                     <optgroup key={group.group} label={group.group}>
                       {group.items.map((c) => (
                         <option key={c.value} value={c.value}>{c.label}</option>
                       ))}
                     </optgroup>
                   ))
-                : INCOME_CATEGORIES.map((c) => (
+                : (categories?.income ?? []).flatMap((g) => g.items).map((c) => (
                     <option key={c.value} value={c.value}>{c.label}</option>
                   ))
               }

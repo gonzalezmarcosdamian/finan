@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getExchangeRates } from "@/lib/data/exchange-rates";
 import { getHoldings, getPortfolioChartData } from "@/lib/data/holdings";
+import { getBrokers } from "@/lib/data/holding-catalog";
 import { HoldingForm } from "@/components/holdings/HoldingForm";
 import { HoldingsList } from "@/components/holdings/HoldingsList";
 import { PortfolioChart } from "@/components/holdings/PortfolioChart";
@@ -14,10 +15,11 @@ export default async function PatrimonyPage() {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [rates, holdings, chartData] = await Promise.all([
+  const [rates, holdings, chartData, brokers] = await Promise.all([
     getExchangeRates(),
     getHoldings(user.id),
     getPortfolioChartData(user.id),
+    getBrokers(user.id),
   ]);
 
   const { staleCount } = chartData;
@@ -66,7 +68,7 @@ export default async function PatrimonyPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Tenencias</h1>
-        <HoldingForm />
+        <HoldingForm brokers={brokers} />
       </div>
 
       {/* Exchange rate banner */}

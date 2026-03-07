@@ -57,7 +57,7 @@ export async function deleteRecurring(
   return { success: true };
 }
 
-/** Pre-carga las recurrentes del mes indicado que aún no fueron creadas */
+/** Auto-genera como PENDING las recurrentes del mes indicado cuya fecha ya llegó */
 export async function applyRecurringForMonth(
   year: number,
   month: number // 0-indexed
@@ -72,11 +72,14 @@ export async function applyRecurringForMonth(
 
   if (recurrings.length === 0) return { created: 0 };
 
+  const today = new Date();
+  today.setHours(23, 59, 59, 999);
+
   // Rango del mes
   const monthStart = new Date(year, month, 1);
   const monthEnd = new Date(year, month + 1, 0, 23, 59, 59);
 
-  // Verificar qué categorías/montos ya existen este mes (por descripción especial)
+  // Verificar cuáles ya existen (PENDING o CONFIRMED) este mes
   const existing = await prisma.transaction.findMany({
     where: {
       userId: user.id,
@@ -87,16 +90,18 @@ export async function applyRecurringForMonth(
     select: { description: true },
   });
   const existingIds = new Set(
-    existing.map((t) => t.description?.replace("[recurrente:", "").replace("]", "") ?? "")
+    existing.map((t) => {
+      const match = t.description?.match(/^\[recurrente:([^\]]+)\]/);
+      return match ? match[1] : "";
+    })
   );
 
-  // Obtener o crear cuenta
   async function getOrCreateAccount(currency: "ARS" | "USD") {
-    const existing = await prisma.account.findFirst({
+    const acc = await prisma.account.findFirst({
       where: { userId: user!.id, currency, deletedAt: null },
       orderBy: { createdAt: "asc" },
     });
-    if (existing) return existing;
+    if (acc) return acc;
     return prisma.account.create({
       data: {
         userId: user!.id,
@@ -113,6 +118,10 @@ export async function applyRecurringForMonth(
     if (existingIds.has(rec.id)) continue;
 
     const date = resolveDayRule(year, month, rec.dayRule);
+
+    // Solo crear si la fecha ya llegó
+    if (date > today) continue;
+
     const account = await getOrCreateAccount(rec.currency as "ARS" | "USD");
 
     await prisma.transaction.create({
@@ -125,6 +134,7 @@ export async function applyRecurringForMonth(
         category: rec.category,
         description: `[recurrente:${rec.id}]${rec.description ? " " + rec.description : ""}`,
         date,
+        status: "PENDING",
       },
     });
     created++;
@@ -133,4 +143,39 @@ export async function applyRecurringForMonth(
   revalidatePath("/transactions");
   revalidatePath("/overview");
   return { created };
+}
+
+export async function confirmTransaction(
+  id: string,
+  amount?: number
+): Promise<{ error?: string; success?: boolean }> {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "No autenticado" };
+
+  await prisma.transaction.updateMany({
+    where: { id, userId: user.id, status: "PENDING" },
+    data: {
+      status: "CONFIRMED",
+      ...(amount != null && amount > 0 ? { amount } : {}),
+    },
+  });
+
+  revalidatePath("/transactions");
+  revalidatePath("/overview");
+  return { success: true };
+}
+
+export async function discardPendingTransaction(id: string): Promise<{ error?: string }> {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "No autenticado" };
+
+  await prisma.transaction.updateMany({
+    where: { id, userId: user.id, status: "PENDING" },
+    data: { deletedAt: new Date() },
+  });
+
+  revalidatePath("/transactions");
+  return {};
 }

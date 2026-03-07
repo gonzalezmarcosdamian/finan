@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, CreditCard, BarChart2, Users, User } from "lucide-react";
+import { Home, CreditCard, BarChart2, User, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 const navItems = [
   { href: "/overview", label: "Inicio", icon: Home },
   { href: "/transactions", label: "Movimientos", icon: CreditCard },
   { href: "/patrimony", label: "Tenencias", icon: BarChart2 },
-  { href: "/groups", label: "Grupos", icon: Users },
+  { href: "/settings", label: "Ajustes", icon: SlidersHorizontal },
   { href: "/profile", label: "Perfil", icon: User },
 ];
 

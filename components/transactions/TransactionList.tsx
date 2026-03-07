@@ -4,20 +4,21 @@ import { useState, useMemo } from "react";
 import { ArrowDownCircle, ArrowUpCircle, Search, X } from "lucide-react";
 import { EditTransactionButton } from "./EditTransactionButton";
 import { DeleteTransactionButton } from "./DeleteTransactionButton";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, CATEGORY_NORMALIZE } from "@/lib/constants/categories";
+import { CATEGORY_NORMALIZE } from "@/lib/constants/categories";
 import type { ExchangeRates } from "@/lib/data/exchange-rates";
+import type { FormCategories } from "@/lib/data/categories";
 import { cn } from "@/lib/utils/cn";
 
 const CURRENCY_SYMBOL: Record<string, string> = { ARS: "$", USD: "U$S" };
 
-const ALL_CATEGORIES = [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES];
-const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(
-  ALL_CATEGORIES.map((c) => [c.value, c.label])
-);
-
-function getCategoryLabel(raw: string): string {
+function getCategoryLabel(raw: string, categories?: FormCategories): string {
   const normalized = CATEGORY_NORMALIZE[raw] ?? raw;
-  return CATEGORY_LABEL[normalized] ?? normalized;
+  if (categories) {
+    const all = [...categories.expense, ...categories.income].flatMap((g) => g.items);
+    const found = all.find((c) => c.value === normalized);
+    if (found) return found.label;
+  }
+  return normalized;
 }
 
 type Transaction = {
@@ -33,12 +34,13 @@ type Transaction = {
 interface Props {
   transactions: Transaction[];
   rates: ExchangeRates;
+  categories?: FormCategories;
 }
 
 const SELECT_CLASS =
   "h-8 rounded-md border border-input bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring";
 
-export function TransactionList({ transactions, rates }: Props) {
+export function TransactionList({ transactions, rates, categories }: Props) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"" | "INCOME" | "EXPENSE">("");
   const [currencyFilter, setCurrencyFilter] = useState<"" | "ARS" | "USD">("");
@@ -60,13 +62,13 @@ export function TransactionList({ transactions, rates }: Props) {
       if (currencyFilter && tx.currency !== currencyFilter) return false;
       if (monthFilter && !new Date(tx.date).toISOString().startsWith(monthFilter)) return false;
       if (q) {
-        const label = getCategoryLabel(tx.category).toLowerCase();
+        const label = getCategoryLabel(tx.category, categories).toLowerCase();
         const desc = (tx.description ?? "").toLowerCase();
         if (!label.includes(q) && !desc.includes(q)) return false;
       }
       return true;
     });
-  }, [transactions, search, typeFilter, currencyFilter, monthFilter]);
+  }, [transactions, search, typeFilter, currencyFilter, monthFilter, categories]);
 
   const totalExpense = filtered
     .filter((t) => t.type === "EXPENSE")
@@ -217,7 +219,7 @@ export function TransactionList({ transactions, rates }: Props) {
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">{getCategoryLabel(tx.category)}</p>
+                  <p className="text-sm font-medium">{getCategoryLabel(tx.category, categories)}</p>
                   {tx.description && (
                     <p className="truncate text-xs text-muted-foreground">{tx.description}</p>
                   )}
@@ -237,6 +239,7 @@ export function TransactionList({ transactions, rates }: Props) {
                 <div className="flex flex-col gap-1">
                   <EditTransactionButton
                     id={tx.id}
+                    categories={categories}
                     defaultValues={{
                       type: tx.type,
                       amount: Number(tx.amount),

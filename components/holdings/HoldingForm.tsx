@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { createHolding } from "@/app/actions/holdings";
+import type { BrokerWithProducts } from "@/lib/data/holding-catalog";
 
 const HOLDING_TYPES = [
   { value: "CUENTA_REMUNERADA", label: "Cuenta Remunerada" },
@@ -27,16 +28,6 @@ const HOLDING_TYPES = [
   { value: "ACCIONES_BONOS", label: "Acciones / Bonos / CEDEARs / Letras" },
   { value: "OTRO", label: "Otro" },
 ] as const;
-
-const PLATFORMS = [
-  "Galicia",
-  "Ualá",
-  "Ualá Inversiones",
-  "Buenbit",
-  "Nexo",
-  "Mercado Pago",
-  "Cocos",
-];
 
 const schema = z.object({
   platform: z.string().min(1, "Ingresá la plataforma"),
@@ -61,14 +52,20 @@ type FormValues = z.infer<typeof schema>;
 const SELECT_CLASS =
   "h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
-export function HoldingForm() {
+interface Props {
+  brokers?: BrokerWithProducts[];
+}
+
+export function HoldingForm({ brokers = [] }: Props) {
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [selectedBrokerId, setSelectedBrokerId] = useState("");
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -79,6 +76,24 @@ export function HoldingForm() {
     },
   });
 
+  const selectedBroker = brokers.find((b) => b.id === selectedBrokerId);
+  const brokerProducts = selectedBroker?.products ?? [];
+
+  function handleBrokerChange(brokerId: string) {
+    setSelectedBrokerId(brokerId);
+    const broker = brokers.find((b) => b.id === brokerId);
+    if (broker) setValue("platform", broker.name);
+  }
+
+  function handleProductChange(productId: string) {
+    const product = brokerProducts.find((p) => p.id === productId);
+    if (product) {
+      setValue("name", product.name);
+      setValue("type", product.type as FormValues["type"]);
+      setValue("currency", product.currency as "ARS" | "USD");
+    }
+  }
+
   async function onSubmit(data: FormValues) {
     setServerError("");
     const result = await createHolding(data);
@@ -86,9 +101,12 @@ export function HoldingForm() {
       setServerError(result.error);
     } else {
       reset();
+      setSelectedBrokerId("");
       setOpen(false);
     }
   }
+
+  const platformNames = brokers.map((b) => b.name);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -103,47 +121,80 @@ export function HoldingForm() {
           <DialogTitle>Nueva tenencia</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* Platform */}
+
+          {/* Broker quick-select (from catalog) */}
+          {brokers.length > 0 && (
+            <div className="space-y-1.5">
+              <Label>Broker / Banco <span className="text-muted-foreground">(catálogo)</span></Label>
+              <select
+                value={selectedBrokerId}
+                onChange={(e) => handleBrokerChange(e.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">Seleccioná o completá manualmente</option>
+                {brokers.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Product quick-select */}
+          {brokerProducts.length > 0 && (
+            <div className="space-y-1.5">
+              <Label>Producto</Label>
+              <select
+                defaultValue=""
+                onChange={(e) => handleProductChange(e.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">Seleccioná producto...</option>
+                {brokerProducts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {p.currency}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Platform (manual / overrideable) */}
           <div className="space-y-1.5">
             <Label>Plataforma</Label>
             <input
-              list="platforms"
+              list="platforms-catalog"
               {...register("platform")}
-              placeholder="Ej: Ualá, Cocos, Balanz..."
+              placeholder="Ej: Supervielle, Cocos, Balanz..."
               className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
             />
-            <datalist id="platforms">
-              {PLATFORMS.map((p) => (
-                <option key={p} value={p} />
-              ))}
+            <datalist id="platforms-catalog">
+              {platformNames.map((p) => <option key={p} value={p} />)}
             </datalist>
             {errors.platform && (
               <p className="text-xs text-red-500">{errors.platform.message}</p>
             )}
           </div>
 
-          {/* Type */}
-          <div className="space-y-1.5">
-            <Label>Producto</Label>
-            <select {...register("type")} className={SELECT_CLASS}>
-              {HOLDING_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
           {/* Name */}
           <div className="space-y-1.5">
-            <Label>Nombre</Label>
+            <Label>Nombre / Instrumento</Label>
             <Input
-              placeholder='Ej: "Cuenta Remunerada", "IRápida", "FIMA"'
+              placeholder='Ej: "Cuenta ARS", "IRápida", "FIMA"'
               {...register("name")}
             />
             {errors.name && (
               <p className="text-xs text-red-500">{errors.name.message}</p>
             )}
+          </div>
+
+          {/* Type */}
+          <div className="space-y-1.5">
+            <Label>Tipo de producto</Label>
+            <select {...register("type")} className={SELECT_CLASS}>
+              {HOLDING_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+            </select>
           </div>
 
           {/* Currency */}
