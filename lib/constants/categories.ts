@@ -39,9 +39,7 @@ export const EXPENSE_CATEGORIES: Array<{ value: string; label: string }> =
 
 export const INCOME_CATEGORIES = [
   { value: "Sueldo", label: "Sueldo" },
-  { value: "Honorarios", label: "Honorarios / Freelance" },
-  { value: "Alquiler cobrado", label: "Alquiler cobrado" },
-  { value: "Inversiones", label: "Inversiones" },
+  { value: "Honorarios por servicios", label: "Honorarios por servicios" },
   { value: "Otros", label: "Otros" },
 ] as const;
 
@@ -71,11 +69,15 @@ export const CATEGORY_NORMALIZE: Record<string, string> = {
   combustible: "Transporte",
   farmacia: "Salud",
   otros: "Otros",
-  // Old INCOME lowercase
+  // Old INCOME lowercase / renamed
   sueldo: "Sueldo",
-  honorarios: "Honorarios",
-  alquiler_cobrado: "Alquiler cobrado",
-  inversiones: "Inversiones",
+  honorarios: "Honorarios por servicios",
+  "Honorarios": "Honorarios por servicios",
+  "Honorarios / Freelance": "Honorarios por servicios",
+  alquiler_cobrado: "Otros",
+  "Alquiler cobrado": "Otros",
+  inversiones: "Otros",
+  "Inversiones": "Otros",
   // Merge Joda/Social → Social
   "Joda/Social": "Social",
 };

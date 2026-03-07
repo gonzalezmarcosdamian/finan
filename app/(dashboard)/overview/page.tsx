@@ -6,6 +6,7 @@ import { RecentTransactionsWidget } from "@/components/dashboard/RecentTransacti
 import { AlertsWidget } from "@/components/dashboard/AlertsWidget";
 import { DashboardFilters } from "@/components/dashboard/DashboardFilters";
 import { HoldingsSummaryWidget } from "@/components/dashboard/HoldingsSummaryWidget";
+import { MonthlyAveragesWidget } from "@/components/dashboard/MonthlyAveragesWidget";
 import { SpendingChartWidget } from "@/components/dashboard/SpendingChartWidget";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -48,6 +49,10 @@ export default function OverviewPage({ searchParams }: Props) {
           <HoldingsSummaryWidget />
         </Suspense>
       </div>
+
+      <Suspense fallback={<CardSkeleton h="h-44" />}>
+        <MonthlyAveragesWidget />
+      </Suspense>
 
       {/* Date filters */}
       <DashboardFilters />

@@ -137,6 +137,39 @@ export async function getMonthlyData(userId: string, from: Date, to: Date) {
     }));
 }
 
+export async function getMonthlyAverages(userId: string) {
+  // Fetch all ARS transactions (main currency for personal finance)
+  const transactions = await prisma.transaction.findMany({
+    where: { userId, deletedAt: null, currency: "ARS" },
+    select: { type: true, amount: true, date: true },
+    orderBy: { date: "asc" },
+  });
+
+  if (transactions.length === 0) {
+    return { avgIncome: 0, avgExpense: 0, avgSavings: 0, expensePct: 0, savingsPct: 0, monthCount: 0 };
+  }
+
+  // Group by year-month
+  const byMonth: Record<string, { income: number; expense: number }> = {};
+  for (const tx of transactions) {
+    const key = tx.date.toISOString().slice(0, 7);
+    if (!byMonth[key]) byMonth[key] = { income: 0, expense: 0 };
+    const amount = Number(tx.amount);
+    if (tx.type === "INCOME") byMonth[key].income += amount;
+    else byMonth[key].expense += amount;
+  }
+
+  const months = Object.values(byMonth);
+  const monthCount = months.length;
+  const avgIncome = months.reduce((s, m) => s + m.income, 0) / monthCount;
+  const avgExpense = months.reduce((s, m) => s + m.expense, 0) / monthCount;
+  const avgSavings = avgIncome - avgExpense;
+  const expensePct = avgIncome > 0 ? (avgExpense / avgIncome) * 100 : 0;
+  const savingsPct = avgIncome > 0 ? (avgSavings / avgIncome) * 100 : 0;
+
+  return { avgIncome, avgExpense, avgSavings, expensePct, savingsPct, monthCount };
+}
+
 export async function getRecentTransactions(userId: string) {
   return prisma.transaction.findMany({
     where: { userId, deletedAt: null },

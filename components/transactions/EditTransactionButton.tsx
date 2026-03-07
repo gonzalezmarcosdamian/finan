@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Pencil } from "lucide-react";
+import { Pencil, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,7 +17,19 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils/cn";
 import { updateTransaction } from "@/app/actions/transactions";
+import { createRecurring } from "@/app/actions/recurring";
 import { EXPENSE_CATEGORIES_GROUPED, INCOME_CATEGORIES } from "@/lib/constants/categories";
+
+const DAY_RULES = [
+  { value: "1", label: "Día 1" },
+  { value: "5", label: "Día 5" },
+  { value: "10", label: "Día 10" },
+  { value: "15", label: "Día 15" },
+  { value: "20", label: "Día 20" },
+  { value: "25", label: "Día 25" },
+  { value: "LAST", label: "Último día del mes" },
+  { value: "SECOND_TO_LAST", label: "Anteúltimo día" },
+];
 
 const schema = z.object({
   type: z.enum(["INCOME", "EXPENSE"]),
@@ -41,6 +53,9 @@ interface Props {
 export function EditTransactionButton({ id, defaultValues }: Props) {
   const [open, setOpen] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [dayRule, setDayRule] = useState("1");
+  const [showRecurring, setShowRecurring] = useState(false);
 
   const {
     register,
@@ -61,9 +76,19 @@ export function EditTransactionButton({ id, defaultValues }: Props) {
     const result = await updateTransaction(id, data);
     if (result?.error) {
       setServerError(result.error);
-    } else {
-      setOpen(false);
+      return;
     }
+    if (isRecurring) {
+      await createRecurring({
+        type: data.type,
+        amount: data.amount,
+        currency: data.currency,
+        category: data.category,
+        description: data.description,
+        dayRule,
+      });
+    }
+    setOpen(false);
   }
 
   return (
@@ -160,10 +185,49 @@ export function EditTransactionButton({ id, defaultValues }: Props) {
             <Input type="date" {...register("date")} />
           </div>
 
+          {/* Recurring toggle */}
+          <div className="rounded-md border overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowRecurring((v) => !v)}
+              className="flex w-full items-center justify-between px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted/40 transition-colors"
+            >
+              <span>¿Marcar como recurrente?</span>
+              <ChevronDown className={`h-4 w-4 transition-transform ${showRecurring ? "rotate-180" : ""}`} />
+            </button>
+            {showRecurring && (
+              <div className="border-t px-3 py-3 space-y-3 bg-muted/20">
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isRecurring}
+                    onChange={(e) => setIsRecurring(e.target.checked)}
+                    className="rounded"
+                  />
+                  Agregar a recurrentes
+                </label>
+                {isRecurring && (
+                  <div className="space-y-1.5">
+                    <Label>Día del mes</Label>
+                    <select
+                      value={dayRule}
+                      onChange={(e) => setDayRule(e.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      {DAY_RULES.map((r) => (
+                        <option key={r.value} value={r.value}>{r.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {serverError && <p className="text-sm text-red-500">{serverError}</p>}
 
           <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? "Guardando..." : "Guardar cambios"}
+            {isSubmitting ? "Guardando..." : isRecurring ? "Guardar + agregar recurrente" : "Guardar cambios"}
           </Button>
         </form>
       </DialogContent>
