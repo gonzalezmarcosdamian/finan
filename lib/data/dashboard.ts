@@ -46,17 +46,22 @@ export async function getMonthlySummary(userId: string) {
   const thisMonthStart = startOfMonth(now);
   const prevMonthStart = startOfPrevMonth(now);
   const prevMonthEnd = endOfPrevMonth(now);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-  const [thisMonth, prevMonth] = await Promise.all([
+  const [thisMonth, prevMonth, last30] = await Promise.all([
     prisma.transaction.findMany({
-      where: { userId, deletedAt: null, date: { gte: thisMonthStart } },
+      where: { userId, deletedAt: null, status: "CONFIRMED", date: { gte: thisMonthStart } },
     }),
     prisma.transaction.findMany({
       where: {
         userId,
         deletedAt: null,
+        status: "CONFIRMED",
         date: { gte: prevMonthStart, lte: prevMonthEnd },
       },
+    }),
+    prisma.transaction.findMany({
+      where: { userId, deletedAt: null, status: "CONFIRMED", date: { gte: thirtyDaysAgo } },
     }),
   ]);
 
@@ -74,13 +79,14 @@ export async function getMonthlySummary(userId: string) {
 
   const current = summarize(thisMonth);
   const previous = summarize(prevMonth);
+  const rolling30 = summarize(last30);
 
   const expenseChange =
     previous.expense === 0
       ? null
       : ((current.expense - previous.expense) / previous.expense) * 100;
 
-  return { current, previous, expenseChange };
+  return { current, previous, expenseChange, rolling30 };
 }
 
 export async function getTopCategories(userId: string) {
@@ -92,6 +98,7 @@ export async function getTopCategories(userId: string) {
       userId,
       type: "EXPENSE",
       deletedAt: null,
+      status: "CONFIRMED",
       date: { gte: monthStart },
     },
     select: { category: true, amount: true },
@@ -110,7 +117,7 @@ export async function getTopCategories(userId: string) {
 
 export async function getMonthlyData(userId: string, from: Date, to: Date) {
   const transactions = await prisma.transaction.findMany({
-    where: { userId, deletedAt: null, date: { gte: from, lte: to } },
+    where: { userId, deletedAt: null, status: "CONFIRMED", date: { gte: from, lte: to } },
     select: { type: true, amount: true, date: true },
     orderBy: { date: "asc" },
   });
@@ -138,9 +145,9 @@ export async function getMonthlyData(userId: string, from: Date, to: Date) {
 }
 
 export async function getMonthlyAverages(userId: string) {
-  // Fetch all ARS transactions (main currency for personal finance)
+  // Fetch all ARS confirmed transactions (main currency for personal finance)
   const transactions = await prisma.transaction.findMany({
-    where: { userId, deletedAt: null, currency: "ARS" },
+    where: { userId, deletedAt: null, status: "CONFIRMED", currency: "ARS" },
     select: { type: true, amount: true, date: true },
     orderBy: { date: "asc" },
   });

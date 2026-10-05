@@ -47,16 +47,20 @@ export default async function ProfilePage() {
   const initials = getInitials(name, email);
   const avatarColor = getAvatarColor(user.id);
 
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const isAdmin = !!adminEmail && email === adminEmail;
+
   return (
     <div className="mx-auto max-w-sm space-y-4">
       <h1 className="text-2xl font-bold">Perfil</h1>
       <ProfileForm
         name={name}
         email={email}
-        plan="FREE"
+        plan="PREMIUM"
         memberSince={memberSince}
         initials={initials}
         avatarColor={avatarColor}
+        isAdmin={isAdmin}
       />
     </div>
   );

@@ -76,6 +76,11 @@ enum SubscriptionStatus {
   PAST_DUE
 }
 
+enum LoanStatus {
+  ACTIVE
+  PAID
+}
+
 enum HoldingType {
   CUENTA_REMUNERADA
   FCI_ARS
@@ -276,6 +281,33 @@ model HoldingBroker {
 
   @@unique([userId, name])
   @@index([userId])
+}
+
+model Loan {
+  id          String        @id @default(cuid())
+  userId      String
+  debtor      String
+  amount      Decimal       @db.Decimal(18, 2)
+  currency    Currency
+  description String?
+  loanDate    DateTime
+  dueDate     DateTime?
+  status      LoanStatus    @default(ACTIVE)
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  repayments  LoanRepayment[]
+
+  @@index([userId])
+}
+
+model LoanRepayment {
+  id        String   @id @default(cuid())
+  loanId    String
+  amount    Decimal  @db.Decimal(18, 2)
+  date      DateTime @default(now())
+  note      String?
+  createdAt DateTime @default(now())
+  loan      Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
 }
 
 model HoldingProduct {

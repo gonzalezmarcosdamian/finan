@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Pencil, Check, X, LogOut } from "lucide-react";
+import { Pencil, Check, X, LogOut, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { updateProfile } from "@/app/actions/profile";
@@ -15,15 +15,67 @@ interface Props {
   memberSince: string;
   initials: string;
   avatarColor: string;
+  isAdmin?: boolean;
 }
 
-export function ProfileForm({ name, email, plan, memberSince, initials, avatarColor }: Props) {
+function PlanBadge({ plan }: { plan: "FREE" | "PREMIUM" }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold",
+        plan === "PREMIUM"
+          ? "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+          : "bg-muted text-muted-foreground"
+      )}
+    >
+      {plan === "PREMIUM" ? "Premium" : "Free"}
+    </span>
+  );
+}
+
+function ClientPreview() {
+  return (
+    <div className="rounded-lg border border-dashed border-muted-foreground/30 bg-muted/30 p-4 space-y-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Vista de cliente (Plan Free)
+      </p>
+      <div className="space-y-2 text-sm text-muted-foreground">
+        <div className="flex items-center justify-between">
+          <span>Households</span>
+          <span className="font-medium">Máx. 1</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span>Transacciones / mes</span>
+          <span className="font-medium">Máx. 50</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span>Exportación</span>
+          <span className="text-red-500 font-medium">No disponible</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span>Alertas avanzadas</span>
+          <span className="text-red-500 font-medium">No disponible</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span>Múltiples carteras</span>
+          <span className="text-red-500 font-medium">No disponible</span>
+        </div>
+      </div>
+      <Button size="sm" variant="outline" className="w-full text-xs h-8 mt-1">
+        Mejorar a Premium
+      </Button>
+    </div>
+  );
+}
+
+export function ProfileForm({ name, email, plan, memberSince, initials, avatarColor, isAdmin }: Props) {
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState(name);
   const [displayName, setDisplayName] = useState(name);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const [loggingOut, startLogout] = useTransition();
+  const [showClientView, setShowClientView] = useState(false);
 
   function handleSaveName() {
     if (!nameValue.trim()) return;
@@ -64,7 +116,15 @@ export function ProfileForm({ name, email, plan, memberSince, initials, avatarCo
           {initials}
         </div>
         <div className="text-center">
-          <p className="text-lg font-semibold">{displayName || email.split("@")[0]}</p>
+          <div className="flex items-center justify-center gap-2">
+            <p className="text-lg font-semibold">{displayName || email.split("@")[0]}</p>
+            {isAdmin && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700 dark:bg-violet-950/40 dark:text-violet-400">
+                <ShieldCheck className="h-3 w-3" />
+                Admin
+              </span>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground">{email}</p>
         </div>
       </div>
@@ -131,24 +191,35 @@ export function ProfileForm({ name, email, plan, memberSince, initials, avatarCo
           <div className="space-y-0.5">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Plan</p>
             <div className="flex items-center gap-2">
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                  plan === "PREMIUM"
-                    ? "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
-                    : "bg-muted text-muted-foreground"
-                )}
-              >
-                {plan === "PREMIUM" ? "Premium" : "Free"}
-              </span>
+              <PlanBadge plan={isAdmin ? "PREMIUM" : plan} />
+              {isAdmin && (
+                <span className="text-xs text-muted-foreground">(sin límites)</span>
+              )}
             </div>
           </div>
-          {plan === "FREE" && (
+          {isAdmin && (
+            <button
+              onClick={() => setShowClientView((v) => !v)}
+              className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted transition-colors"
+            >
+              {showClientView ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {showClientView ? "Ocultar" : "Ver como cliente"}
+            </button>
+          )}
+          {!isAdmin && plan === "FREE" && (
             <Button size="sm" variant="outline" className="text-xs h-8">
               Mejorar plan
             </Button>
           )}
         </div>
+
+        {/* Client preview (admin only) */}
+        {isAdmin && showClientView && (
+          <>
+            <div className="border-t" />
+            <ClientPreview />
+          </>
+        )}
 
         <div className="border-t" />
 

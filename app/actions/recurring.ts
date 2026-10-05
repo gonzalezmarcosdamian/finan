@@ -66,6 +66,20 @@ export async function applyRecurringForMonth(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "No autenticado", created: 0 };
 
+  // Limpiar PENDING obsoletos (fecha anterior a hoy) que no fueron confirmados ni descartados
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  await prisma.transaction.updateMany({
+    where: {
+      userId: user.id,
+      status: "PENDING",
+      deletedAt: null,
+      date: { lt: todayStart },
+      description: { startsWith: "[recurrente:" },
+    },
+    data: { deletedAt: new Date() },
+  });
+
   const recurrings = await prisma.recurringTransaction.findMany({
     where: { userId: user.id, isActive: true },
   });

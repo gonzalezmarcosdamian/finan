@@ -12,6 +12,9 @@ const schema = z.object({
   category: z.string().min(1),
   description: z.string().optional(),
   date: z.string().min(1),
+  // Loan fields — only used when category is "Préstamos"
+  debtor: z.string().optional(),
+  dueDate: z.string().optional(),
 });
 
 async function getOrCreateAccount(userId: string, currency: "ARS" | "USD") {
@@ -45,7 +48,7 @@ export async function createTransaction(
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
 
-  const { type, amount, currency, category, description, date } = parsed.data;
+  const { type, amount, currency, category, description, date, debtor, dueDate } = parsed.data;
   const account = await getOrCreateAccount(user.id, currency);
 
   await prisma.transaction.create({
@@ -60,6 +63,21 @@ export async function createTransaction(
       date: new Date(date),
     },
   });
+
+  // Si es egreso con deudor, registrar como préstamo
+  if (type === "EXPENSE" && debtor?.trim()) {
+    await prisma.loan.create({
+      data: {
+        userId: user.id,
+        debtor: debtor.trim(),
+        amount,
+        currency,
+        description,
+        loanDate: new Date(date),
+        dueDate: dueDate ? new Date(dueDate) : null,
+      },
+    });
+  }
 
   revalidatePath("/transactions");
   revalidatePath("/overview");

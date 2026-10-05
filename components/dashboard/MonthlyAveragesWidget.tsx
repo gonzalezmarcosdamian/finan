@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getMonthlyAverages } from "@/lib/data/dashboard";
+import { getExchangeRates } from "@/lib/data/exchange-rates";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 function Bar({ pct, color }: { pct: number; color: string }) {
@@ -13,13 +14,27 @@ function Bar({ pct, color }: { pct: number; color: string }) {
   );
 }
 
+function UsdRow({ label, ars, ccl, oficial }: { label: string; ars: number; ccl: number; oficial: number }) {
+  const fmtUsd = (n: number) =>
+    `U$S ${Math.round(n).toLocaleString("es-AR")}`;
+  return (
+    <div className="flex items-center justify-between text-xs text-muted-foreground">
+      <span>{label}</span>
+      <div className="flex items-center gap-3">
+        <span title="CCL">{fmtUsd(ars / ccl)} <span className="opacity-60">CCL</span></span>
+        <span title="Oficial">{fmtUsd(ars / oficial)} <span className="opacity-60">Ofic.</span></span>
+      </div>
+    </div>
+  );
+}
+
 export async function MonthlyAveragesWidget() {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { avgIncome, avgExpense, avgSavings, expensePct, savingsPct, monthCount } =
-    await getMonthlyAverages(user.id);
+  const [{ avgIncome, avgExpense, avgSavings, expensePct, savingsPct, monthCount }, rates] =
+    await Promise.all([getMonthlyAverages(user.id), getExchangeRates()]);
 
   if (monthCount === 0) return null;
 
@@ -42,6 +57,7 @@ export async function MonthlyAveragesWidget() {
             <span className="font-semibold text-green-600">{fmt(avgIncome)}</span>
           </div>
           <Bar pct={100} color="bg-green-500" />
+          <UsdRow label="" ars={avgIncome} ccl={rates.ccl} oficial={rates.oficial} />
         </div>
 
         {/* Egresos */}
@@ -64,6 +80,7 @@ export async function MonthlyAveragesWidget() {
             </div>
           </div>
           <Bar pct={expensePct} color="bg-red-400" />
+          <UsdRow label="" ars={avgExpense} ccl={rates.ccl} oficial={rates.oficial} />
         </div>
 
         {/* Ahorro */}
@@ -90,6 +107,16 @@ export async function MonthlyAveragesWidget() {
             </div>
           </div>
           <Bar pct={Math.max(savingsPct, 0)} color="bg-emerald-500" />
+          {avgSavings !== 0 && (
+            <UsdRow label="" ars={avgSavings} ccl={rates.ccl} oficial={rates.oficial} />
+          )}
+        </div>
+
+        {/* TC reference */}
+        <div className="flex items-center gap-3 pt-1 text-[10px] text-muted-foreground/60 border-t">
+          <span>TC Oficial: ${Math.round(rates.oficial).toLocaleString("es-AR")}</span>
+          <span>·</span>
+          <span>CCL: ${Math.round(rates.ccl).toLocaleString("es-AR")}</span>
         </div>
       </CardContent>
     </Card>

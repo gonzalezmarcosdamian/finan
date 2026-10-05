@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Repeat2, ChevronDown } from "lucide-react";
+import { Plus, Repeat2, ChevronDown, HandCoins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,12 +34,19 @@ const schema = z.object({
   category: z.string().min(1, "Seleccioná una categoría"),
   description: z.string().optional(),
   date: z.string().min(1, "Seleccioná una fecha"),
+  debtor: z.string().optional(),
+  dueDate: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof schema>;
 
 const SELECT_CLASS =
   "h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+
+function isLoanCategory(cat: string) {
+  const lower = cat.toLowerCase();
+  return lower.includes("préstamo") || lower.includes("prestamo");
+}
 
 export function TransactionForm({ rates, categories }: { rates: ExchangeRates; categories?: FormCategories }) {
   const [open, setOpen] = useState(false);
@@ -66,12 +73,14 @@ export function TransactionForm({ rates, categories }: { rates: ExchangeRates; c
   const type = watch("type");
   const currency = watch("currency");
   const amount = watch("amount");
+  const category = watch("category");
+
+  const isExpense = type === "EXPENSE";
+  const isLoan = isExpense && isLoanCategory(category ?? "");
 
   useEffect(() => {
     setValue("category", "");
   }, [type, setValue]);
-
-  const isExpense = type === "EXPENSE";
 
   const conversion =
     amount > 0
@@ -133,7 +142,7 @@ export function TransactionForm({ rates, categories }: { rates: ExchangeRates; c
                   : "border-input text-muted-foreground hover:bg-accent"
               )}
             >
-              Gasto
+              Egreso
             </button>
             <button
               type="button"
@@ -204,6 +213,28 @@ export function TransactionForm({ rates, categories }: { rates: ExchangeRates; c
             )}
           </div>
 
+          {/* Loan fields — shown when category is "Préstamos" */}
+          {isLoan && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20 p-3 space-y-3">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                <HandCoins className="h-3.5 w-3.5" />
+                Datos del préstamo
+              </p>
+              <div className="space-y-1.5">
+                <Label className="text-xs">A quién le prestás <span className="text-red-500">*</span></Label>
+                <Input
+                  placeholder="Nombre del deudor"
+                  {...register("debtor")}
+                  className="h-9"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Vencimiento <span className="text-muted-foreground">(opcional)</span></Label>
+                <Input type="date" {...register("dueDate")} className="h-9" />
+              </div>
+            </div>
+          )}
+
           {/* Description */}
           <div className="space-y-1.5">
             <Label>
@@ -225,8 +256,8 @@ export function TransactionForm({ rates, categories }: { rates: ExchangeRates; c
             )}
           </div>
 
-          {/* Recurrente (collapsible) */}
-          <div className="rounded-md border border-dashed">
+          {/* Recurrente (collapsible) — oculto para préstamos */}
+          {!isLoan && <div className="rounded-md border border-dashed">
             <button
               type="button"
               onClick={() => setIsRecurring((v) => !v)}
@@ -256,14 +287,20 @@ export function TransactionForm({ rates, categories }: { rates: ExchangeRates; c
                 </select>
               </div>
             )}
-          </div>
+          </div>}
 
           {serverError && (
             <p className="text-sm text-red-500">{serverError}</p>
           )}
 
           <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? "Guardando..." : isRecurring ? "Guardar + agregar recurrente" : "Guardar transacción"}
+            {isSubmitting
+              ? "Guardando..."
+              : isRecurring
+              ? "Guardar + agregar recurrente"
+              : isLoan
+              ? "Guardar + registrar préstamo"
+              : "Guardar transacción"}
           </Button>
         </form>
       </DialogContent>

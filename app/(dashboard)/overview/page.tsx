@@ -8,6 +8,7 @@ import { DashboardFilters } from "@/components/dashboard/DashboardFilters";
 import { HoldingsSummaryWidget } from "@/components/dashboard/HoldingsSummaryWidget";
 import { MonthlyAveragesWidget } from "@/components/dashboard/MonthlyAveragesWidget";
 import { SpendingChartWidget } from "@/components/dashboard/SpendingChartWidget";
+import { LoansWidget } from "@/components/dashboard/LoansWidget";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function CardSkeleton({ h = "h-32" }: { h?: string }) {
@@ -49,6 +50,10 @@ export default function OverviewPage({ searchParams }: Props) {
           <HoldingsSummaryWidget />
         </Suspense>
       </div>
+
+      <Suspense fallback={null}>
+        <LoansWidget />
+      </Suspense>
 
       <Suspense fallback={<CardSkeleton h="h-44" />}>
         <MonthlyAveragesWidget />

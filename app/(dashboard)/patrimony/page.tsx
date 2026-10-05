@@ -4,6 +4,7 @@ import { getHoldings, getPortfolioChartData } from "@/lib/data/holdings";
 import { getBrokers } from "@/lib/data/holding-catalog";
 import { HoldingForm } from "@/components/holdings/HoldingForm";
 import { HoldingsList } from "@/components/holdings/HoldingsList";
+import { MonthCloseWizard } from "@/components/holdings/MonthCloseWizard";
 import { PortfolioChart } from "@/components/holdings/PortfolioChart";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangle } from "lucide-react";
@@ -40,6 +41,43 @@ export default async function PatrimonyPage() {
     const ds = new Date(d).toISOString().split("T")[0];
     return ds > max ? ds : max;
   }, "");
+
+  // Month-close wizard logic
+  const now = new Date();
+  const day = now.getDate();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+  const isNearMonthEnd = day >= lastDayOfMonth - 4; // last 5 days
+  const isEarlyNextMonth = day <= 7;
+
+  let wizardClosingDate = "";
+  let wizardMonthLabel = "";
+  let wizardHoldings: typeof holdings = [];
+
+  if (isNearMonthEnd || isEarlyNextMonth) {
+    // Determine which month to close
+    let closeYear = year;
+    let closeMonth = month;
+    if (isEarlyNextMonth && !isNearMonthEnd) {
+      // We're early in the new month — try to close the previous month
+      closeMonth = month - 1;
+      if (closeMonth < 0) { closeMonth = 11; closeYear = year - 1; }
+    }
+    const closingLastDay = new Date(closeYear, closeMonth + 1, 0);
+    wizardClosingDate = closingLastDay.toISOString().split("T")[0];
+    wizardMonthLabel = closingLastDay.toLocaleDateString("es-AR", { month: "long", year: "numeric" });
+
+    // Holdings without a snapshot this close-month
+    const closeMonthStart = new Date(closeYear, closeMonth, 1).toISOString().split("T")[0];
+    wizardHoldings = holdings.filter((h) => {
+      const ds = h.snapshots[0]
+        ? new Date(h.snapshots[0].date).toISOString().split("T")[0]
+        : "";
+      return ds < closeMonthStart;
+    });
+  }
+  const showWizard = wizardHoldings.length > 0;
 
   // Sort: stale holdings first (most outdated at top), then by USD value desc
   const sortedHoldings = [...holdings].sort((a, b) => {
@@ -87,6 +125,15 @@ export default async function PatrimonyPage() {
           </strong>
         </span>
       </div>
+
+      {/* Month-close wizard */}
+      {showWizard && (
+        <MonthCloseWizard
+          holdings={wizardHoldings}
+          closingDate={wizardClosingDate}
+          monthLabel={wizardMonthLabel}
+        />
+      )}
 
       {/* Stale holdings warning */}
       {staleCount > 0 && (
